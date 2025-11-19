@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pro QR Code Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              'brand-bg': '#f7f7f8',
+              'surface': '#ffffff',
+              'primary': '#6200ee',
+              'primary-variant': '#3700b3',
+              'secondary': '#03dac6',
+              'on-primary': '#ffffff',
+              'on-surface': '#202124',
+              'on-surface-secondary': '#5f6368',
+              'border-color': '#e0e0e0'
+            }
+          }
+        }
+      }
+    </script>
+    <script type="module" src="https://unpkg.com/qr-code-styling@1.6.0/lib/qr-code-styling.js"></script>
+  <script type="importmap">
+{
+  "imports": {
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "qr-code-styling": "https://aistudiocdn.com/qr-code-styling@^1.9.2"
+  }
+}
+</script>
+</head>
+  <body class="bg-brand-bg text-on-surface">
+    <div id="root"></div>
+    <script type="module" src="/index.tsx"></script>
+  </body>
+</html>
