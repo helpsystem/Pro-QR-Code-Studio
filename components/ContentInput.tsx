@@ -2,17 +2,18 @@
 import React, { useState, useEffect } from 'react';
 import { 
   LinkIcon, TextIcon, MailIcon, PhoneIcon, SmsIcon, 
-  WhatsAppIcon, WifiIcon, VCardIcon, EventIcon 
+  WhatsAppIcon, WifiIcon, VCardIcon, EventIcon, SocialIcon,
+  InstagramIcon, TelegramIcon, MapIcon, WazeIcon, AppleIcon
 } from './icons/TypeIcons';
 
 interface ContentInputProps {
   onChange: (data: string) => void;
 }
 
-type ContentType = 'url' | 'text' | 'email' | 'phone' | 'sms' | 'whatsapp' | 'wifi' | 'vcard' | 'event';
+type ContentType = 'vcard' | 'location' | 'intro' | 'social' | 'url' | 'whatsapp' | 'wifi' | 'email' | 'text' | 'event';
 
 export const ContentInput: React.FC<ContentInputProps> = ({ onChange }) => {
-  const [type, setType] = useState<ContentType>('url');
+  const [type, setType] = useState<ContentType>('vcard');
   
   // Form State
   const [values, setValues] = useState({
@@ -27,59 +28,107 @@ export const ContentInput: React.FC<ContentInputProps> = ({ onChange }) => {
     password: '',
     encryption: 'WPA',
     hidden: false,
+    // V-Card Advanced Fields
     firstName: '',
     lastName: '',
     mobile: '',
+    phoneWork: '',
+    emailWork: '',
     company: '',
+    department: '',
     job: '',
     street: '',
     city: '',
+    zip: '',
+    country: '',
     website: '',
+    photoUrl: '',
+    note: '',
+    // Advanced Location
+    mapType: 'google' as 'google' | 'apple' | 'waze',
+    lat: '',
+    lng: '',
+    address: '',
+    // Direct Intro
+    introName: '',
+    introReason: '',
+    introPlatform: 'whatsapp' as 'whatsapp' | 'sms',
+    // Event
     eventTitle: '',
     eventLocation: '',
     eventDescription: '',
     eventStart: '',
     eventEnd: '',
+    // Social
+    insta: '',
+    telegram: '',
+    linkedin: '',
   });
 
-  // Update values helper
   const updateValue = (key: string, value: string | boolean) => {
     setValues(prev => ({ ...prev, [key]: value }));
   };
 
-  // Generate QR Data Effect
   useEffect(() => {
     let qrData = '';
 
     switch (type) {
-      case 'url':
-        qrData = values.url;
-        break;
-      case 'text':
-        qrData = values.text;
-        break;
-      case 'email':
-        qrData = `mailto:${values.email}?subject=${encodeURIComponent(values.subject)}&body=${encodeURIComponent(values.body)}`;
-        break;
-      case 'phone':
-        qrData = `tel:${values.phone}`;
-        break;
-      case 'sms':
-        qrData = `smsto:${values.phone}:${values.message}`;
-        break;
-      case 'whatsapp':
-        qrData = `https://wa.me/${values.phone.replace(/\+/g, '')}?text=${encodeURIComponent(values.message)}`;
-        break;
-      case 'wifi':
-        qrData = `WIFI:T:${values.encryption};S:${values.ssid};P:${values.password};H:${values.hidden};`;
-        break;
       case 'vcard':
-        qrData = `BEGIN:VCARD\nVERSION:3.0\nN:${values.lastName};${values.firstName}\nFN:${values.firstName} ${values.lastName}\nORG:${values.company}\nTITLE:${values.job}\nTEL:${values.mobile}\nEMAIL:${values.email}\nURL:${values.website}\nADR:;;${values.street};${values.city};;;\nEND:VCARD`;
+        // Professional V-Card 3.0 Format for Mobile Compatibility
+        const vcardParts = [
+          'BEGIN:VCARD',
+          'VERSION:3.0',
+          `N:${values.lastName};${values.firstName};;;`,
+          `FN:${values.firstName} ${values.lastName}`,
+          values.company ? `ORG:${values.company}${values.department ? ';' + values.department : ''}` : '',
+          values.job ? `TITLE:${values.job}` : '',
+          values.mobile ? `TEL;TYPE=CELL,VOICE:${values.mobile}` : '',
+          values.phoneWork ? `TEL;TYPE=WORK,VOICE:${values.phoneWork}` : '',
+          values.emailWork ? `EMAIL;TYPE=INTERNET,WORK:${values.emailWork}` : '',
+          values.email && values.email !== values.emailWork ? `EMAIL;TYPE=INTERNET,HOME:${values.email}` : '',
+          values.website ? `URL:${values.website}` : '',
+          (values.street || values.city || values.zip || values.country) 
+            ? `ADR;TYPE=WORK,PREF:;;${values.street};${values.city};;${values.zip};${values.country}` 
+            : '',
+          values.photoUrl ? `PHOTO;VALUE=URI:${values.photoUrl}` : '',
+          values.note ? `NOTE:${values.note}` : '',
+          'END:VCARD'
+        ].filter(part => part !== '');
+        qrData = vcardParts.join('\n');
         break;
-      case 'event':
-        const formatTime = (dateStr: string) => dateStr.replace(/[-:]/g, '') + '00';
-        qrData = `BEGIN:VEVENT\nSUMMARY:${values.eventTitle}\nLOCATION:${values.eventLocation}\nDESCRIPTION:${values.eventDescription}\nDTSTART:${formatTime(values.eventStart)}\nDTEND:${formatTime(values.eventEnd)}\nEND:VEVENT`;
+
+      case 'location':
+        if (values.mapType === 'google') {
+          qrData = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(values.address || `${values.lat},${values.lng}`)}`;
+        } else if (values.mapType === 'apple') {
+          qrData = `http://maps.apple.com/?q=${encodeURIComponent(values.address || `${values.lat},${values.lng}`)}`;
+        } else {
+          qrData = `https://waze.com/ul?q=${encodeURIComponent(values.address)}&ll=${values.lat},${values.lng}&navigate=yes`;
+        }
         break;
+
+      case 'intro':
+        const introText = `Hi, I'm ${values.introName}. I'm reaching out regarding ${values.introReason}.`;
+        if (values.introPlatform === 'whatsapp') {
+          qrData = `https://wa.me/${values.phone.replace(/\+/g, '')}?text=${encodeURIComponent(introText)}`;
+        } else {
+          qrData = `sms:${values.phone}?body=${encodeURIComponent(introText)}`;
+        }
+        break;
+
+      case 'social':
+        const links = [];
+        if (values.insta) links.push(`Instagram: @${values.insta.replace('@', '')}`);
+        if (values.telegram) links.push(`Telegram: t.me/${values.telegram.replace('@', '')}`);
+        if (values.linkedin) links.push(`LinkedIn: linkedin.com/in/${values.linkedin}`);
+        qrData = links.length > 0 ? `Digital Profiles:\n${links.join('\n')}` : 'Contact links';
+        break;
+
+      case 'url': qrData = values.url; break;
+      case 'whatsapp': qrData = `https://wa.me/${values.phone.replace(/\+/g, '')}?text=${encodeURIComponent(values.message)}`; break;
+      case 'wifi': qrData = `WIFI:T:${values.encryption};S:${values.ssid};P:${values.password};H:${values.hidden};`; break;
+      case 'email': qrData = `mailto:${values.email}?subject=${encodeURIComponent(values.subject)}&body=${encodeURIComponent(values.body)}`; break;
+      case 'text': qrData = values.text; break;
     }
 
     onChange(qrData);
@@ -94,190 +143,126 @@ export const ContentInput: React.FC<ContentInputProps> = ({ onChange }) => {
           : 'bg-brand-bg border-transparent hover:bg-primary/5 hover:border-primary/30 text-on-surface-secondary'
       }`}
     >
-      <Icon className="w-6 h-6 mb-2" />
-      <span className="text-xs font-medium">{label}</span>
+      <Icon className="w-5 h-5 mb-1.5" />
+      <span className="text-[10px] font-bold uppercase tracking-tight">{label}</span>
     </button>
   );
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-4 gap-2">
+        {renderTypeButton('vcard', 'Business', VCardIcon)}
+        {renderTypeButton('location', 'Maps', MapIcon)}
+        {renderTypeButton('intro', 'Intro', TextIcon)}
+        {renderTypeButton('social', 'Social', SocialIcon)}
         {renderTypeButton('url', 'Link', LinkIcon)}
-        {renderTypeButton('text', 'Text', TextIcon)}
-        {renderTypeButton('email', 'Email', MailIcon)}
-        {renderTypeButton('phone', 'Call', PhoneIcon)}
-        {renderTypeButton('sms', 'SMS', SmsIcon)}
-        {renderTypeButton('whatsapp', 'WhatsApp', WhatsAppIcon)}
+        {renderTypeButton('whatsapp', 'WA', WhatsAppIcon)}
         {renderTypeButton('wifi', 'Wi-Fi', WifiIcon)}
-        {renderTypeButton('vcard', 'V-Card', VCardIcon)}
-        {renderTypeButton('event', 'Event', EventIcon)}
+        {renderTypeButton('email', 'Email', MailIcon)}
       </div>
 
-      <div className="bg-brand-bg/50 rounded-xl border border-border-color p-4 space-y-4">
-        {type === 'url' && (
-          <div>
-            <label className="block text-sm font-medium text-on-surface-secondary mb-1">Website URL</label>
-            <input
-              type="url"
-              value={values.url}
-              onChange={(e) => updateValue('url', e.target.value)}
-              placeholder="https://example.com"
-              className="w-full p-3 bg-surface border border-border-color rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition"
-            />
-             <p className="text-xs text-on-surface-secondary mt-2">
-                Use this for Websites, Social Media profiles, PDF links, or Image links.
-            </p>
-          </div>
-        )}
-
-        {type === 'text' && (
-          <div>
-            <label className="block text-sm font-medium text-on-surface-secondary mb-1">Content</label>
-            <textarea
-              value={values.text}
-              onChange={(e) => updateValue('text', e.target.value)}
-              placeholder="Enter your text here..."
-              rows={4}
-              className="w-full p-3 bg-surface border border-border-color rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition"
-            />
-          </div>
-        )}
-
-        {type === 'email' && (
-          <>
-            <div>
-              <label className="block text-sm font-medium text-on-surface-secondary mb-1">Email</label>
-              <input
-                type="email"
-                value={values.email}
-                onChange={(e) => updateValue('email', e.target.value)}
-                className="w-full p-3 bg-surface border border-border-color rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-on-surface-secondary mb-1">Subject</label>
-              <input
-                type="text"
-                value={values.subject}
-                onChange={(e) => updateValue('subject', e.target.value)}
-                className="w-full p-3 bg-surface border border-border-color rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-on-surface-secondary mb-1">Message</label>
-              <textarea
-                value={values.body}
-                onChange={(e) => updateValue('body', e.target.value)}
-                rows={3}
-                className="w-full p-3 bg-surface border border-border-color rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition"
-              />
-            </div>
-          </>
-        )}
-
-        {(type === 'phone' || type === 'sms' || type === 'whatsapp') && (
-          <div>
-            <label className="block text-sm font-medium text-on-surface-secondary mb-1">Phone Number</label>
-            <input
-              type="tel"
-              value={values.phone}
-              onChange={(e) => updateValue('phone', e.target.value)}
-              placeholder="+1 234 567 890"
-              className="w-full p-3 bg-surface border border-border-color rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition"
-            />
-          </div>
-        )}
-
-        {(type === 'sms' || type === 'whatsapp') && (
-          <div>
-            <label className="block text-sm font-medium text-on-surface-secondary mb-1">Message</label>
-            <textarea
-              value={values.message}
-              onChange={(e) => updateValue('message', e.target.value)}
-              rows={3}
-              className="w-full p-3 bg-surface border border-border-color rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition"
-            />
-          </div>
-        )}
-
-        {type === 'wifi' && (
-          <>
-            <div>
-              <label className="block text-sm font-medium text-on-surface-secondary mb-1">Network Name (SSID)</label>
-              <input
-                type="text"
-                value={values.ssid}
-                onChange={(e) => updateValue('ssid', e.target.value)}
-                className="w-full p-3 bg-surface border border-border-color rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-on-surface-secondary mb-1">Password</label>
-              <input
-                type="text"
-                value={values.password}
-                onChange={(e) => updateValue('password', e.target.value)}
-                className="w-full p-3 bg-surface border border-border-color rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-on-surface-secondary mb-1">Encryption</label>
-              <select
-                value={values.encryption}
-                onChange={(e) => updateValue('encryption', e.target.value)}
-                className="w-full p-3 bg-surface border border-border-color rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition"
-              >
-                <option value="WPA">WPA/WPA2</option>
-                <option value="WEP">WEP</option>
-                <option value="nopass">None</option>
-              </select>
-            </div>
-             <div className="flex items-center">
-                <input
-                    type="checkbox"
-                    id="wifi-hidden"
-                    checked={values.hidden}
-                    onChange={(e) => updateValue('hidden', e.target.checked)}
-                    className="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded"
-                />
-                <label htmlFor="wifi-hidden" className="ml-2 block text-sm text-on-surface">
-                    Hidden Network
-                </label>
-            </div>
-          </>
-        )}
-
+      <div className="bg-brand-bg/50 rounded-2xl border border-border-color p-5 space-y-4">
         {type === 'vcard' && (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-                <input placeholder="First Name" value={values.firstName} onChange={e => updateValue('firstName', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg w-full" />
-                <input placeholder="Last Name" value={values.lastName} onChange={e => updateValue('lastName', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg w-full" />
+          <div className="space-y-4">
+             <div className="flex items-center justify-between text-primary border-b border-primary/10 pb-2">
+                <div className="flex items-center space-x-2">
+                    <VCardIcon className="w-5 h-5" />
+                    <h4 className="text-sm font-bold uppercase">Business Card (V-Card)</h4>
+                </div>
+                <span className="text-[10px] bg-primary/10 px-2 py-0.5 rounded-full font-bold">MOBILE READY</span>
             </div>
-            <input placeholder="Mobile" type="tel" value={values.mobile} onChange={e => updateValue('mobile', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg w-full" />
-            <input placeholder="Email" type="email" value={values.email} onChange={e => updateValue('email', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg w-full" />
-            <input placeholder="Website" type="url" value={values.website} onChange={e => updateValue('website', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg w-full" />
-            <input placeholder="Company" value={values.company} onChange={e => updateValue('company', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg w-full" />
-            <input placeholder="Job Title" value={values.job} onChange={e => updateValue('job', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg w-full" />
-            <input placeholder="Street" value={values.street} onChange={e => updateValue('street', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg w-full" />
-            <input placeholder="City" value={values.city} onChange={e => updateValue('city', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg w-full" />
+
+            {/* Personal Section */}
+            <div className="space-y-2">
+                <p className="text-[10px] font-bold text-on-surface-secondary uppercase">Personal Info</p>
+                <div className="grid grid-cols-2 gap-3">
+                    <input placeholder="First Name" value={values.firstName} onChange={e => updateValue('firstName', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+                    <input placeholder="Last Name" value={values.lastName} onChange={e => updateValue('lastName', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                    <input placeholder="Mobile Phone" type="tel" value={values.mobile} onChange={e => updateValue('mobile', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+                    <input placeholder="Personal Email" type="email" value={values.email} onChange={e => updateValue('email', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+                </div>
+            </div>
+
+            {/* Work Section */}
+            <div className="space-y-2">
+                <p className="text-[10px] font-bold text-on-surface-secondary uppercase">Professional Info</p>
+                <div className="grid grid-cols-2 gap-3">
+                    <input placeholder="Company" value={values.company} onChange={e => updateValue('company', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+                    <input placeholder="Department" value={values.department} onChange={e => updateValue('department', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                    <input placeholder="Job Title" value={values.job} onChange={e => updateValue('job', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+                    <input placeholder="Work Phone" type="tel" value={values.phoneWork} onChange={e => updateValue('phoneWork', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+                </div>
+                <input placeholder="Work Email" type="email" value={values.emailWork} onChange={e => updateValue('emailWork', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+                <input placeholder="Website / Portfolio" type="url" value={values.website} onChange={e => updateValue('website', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+            </div>
+
+            {/* Address Section */}
+            <div className="space-y-2">
+                <p className="text-[10px] font-bold text-on-surface-secondary uppercase">Address & Extras</p>
+                <input placeholder="Street / Building" value={values.street} onChange={e => updateValue('street', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+                <div className="grid grid-cols-3 gap-2">
+                    <input placeholder="City" value={values.city} onChange={e => updateValue('city', e.target.value)} className="col-span-1 p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+                    <input placeholder="ZIP" value={values.zip} onChange={e => updateValue('zip', e.target.value)} className="col-span-1 p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+                    <input placeholder="Country" value={values.country} onChange={e => updateValue('country', e.target.value)} className="col-span-1 p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+                </div>
+                <input placeholder="Photo URL (e.g. your logo or avatar)" value={values.photoUrl} onChange={e => updateValue('photoUrl', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+                <textarea placeholder="Bio / Note (e.g. Specialist in Finance)" value={values.note} onChange={e => updateValue('note', e.target.value)} rows={2} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+            </div>
           </div>
         )}
 
-        {type === 'event' && (
-          <div className="space-y-3">
-            <input placeholder="Event Title" value={values.eventTitle} onChange={e => updateValue('eventTitle', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg w-full" />
-            <input placeholder="Location" value={values.eventLocation} onChange={e => updateValue('eventLocation', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg w-full" />
-            <div className="grid grid-cols-2 gap-3">
-                <div>
-                    <label className="text-xs text-on-surface-secondary block mb-1">Start</label>
-                    <input type="datetime-local" value={values.eventStart} onChange={e => updateValue('eventStart', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg w-full" />
-                </div>
-                <div>
-                    <label className="text-xs text-on-surface-secondary block mb-1">End</label>
-                    <input type="datetime-local" value={values.eventEnd} onChange={e => updateValue('eventEnd', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg w-full" />
-                </div>
+        {type === 'location' && (
+          <div className="space-y-4">
+            <div className="flex bg-surface rounded-xl p-1 border border-border-color">
+                <button onClick={() => updateValue('mapType', 'google')} className={`flex-1 flex items-center justify-center space-x-2 py-2 rounded-lg text-xs font-bold transition ${values.mapType === 'google' ? 'bg-primary/10 text-primary' : 'text-on-surface-secondary'}`}>
+                    <MapIcon className="w-4 h-4" /> <span>Google</span>
+                </button>
+                <button onClick={() => updateValue('mapType', 'apple')} className={`flex-1 flex items-center justify-center space-x-2 py-2 rounded-lg text-xs font-bold transition ${values.mapType === 'apple' ? 'bg-primary/10 text-primary' : 'text-on-surface-secondary'}`}>
+                    <AppleIcon className="w-4 h-4" /> <span>Apple</span>
+                </button>
+                <button onClick={() => updateValue('mapType', 'waze')} className={`flex-1 flex items-center justify-center space-x-2 py-2 rounded-lg text-xs font-bold transition ${values.mapType === 'waze' ? 'bg-primary/10 text-primary' : 'text-on-surface-secondary'}`}>
+                    <WazeIcon className="w-4 h-4" /> <span>Waze</span>
+                </button>
             </div>
-            <textarea placeholder="Description" value={values.eventDescription} onChange={e => updateValue('eventDescription', e.target.value)} rows={3} className="p-3 bg-surface border border-border-color rounded-lg w-full" />
+            <input placeholder="Exact Address or Search Query" value={values.address} onChange={e => updateValue('address', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+            <div className="grid grid-cols-2 gap-3">
+                <input placeholder="Latitude" value={values.lat} onChange={e => updateValue('lat', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+                <input placeholder="Longitude" value={values.lng} onChange={e => updateValue('lng', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+            </div>
+            <p className="text-[10px] text-on-surface-secondary text-center">Scan to open navigation directly in your chosen app.</p>
+          </div>
+        )}
+
+        {type === 'intro' && (
+          <div className="space-y-3">
+            <div className="flex bg-surface rounded-xl p-1 border border-border-color mb-2">
+                <button onClick={() => updateValue('introPlatform', 'whatsapp')} className={`flex-1 py-2 rounded-lg text-xs font-bold transition ${values.introPlatform === 'whatsapp' ? 'bg-secondary/20 text-secondary-variant' : 'text-on-surface-secondary'}`}>WhatsApp</button>
+                <button onClick={() => updateValue('introPlatform', 'sms')} className={`flex-1 py-2 rounded-lg text-xs font-bold transition ${values.introPlatform === 'sms' ? 'bg-primary/10 text-primary' : 'text-on-surface-secondary'}`}>SMS</button>
+            </div>
+            <input placeholder="Target Phone Number" value={values.phone} onChange={e => updateValue('phone', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+            <input placeholder="Your Name" value={values.introName} onChange={e => updateValue('introName', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+            <textarea placeholder="Purpose (e.g. Tax Inquiry)" value={values.introReason} onChange={e => updateValue('introReason', e.target.value)} rows={3} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+            <div className="bg-primary/5 p-3 rounded-lg border border-primary/10">
+                <p className="text-[10px] text-primary font-bold uppercase mb-1">Message Preview:</p>
+                <p className="text-xs text-on-surface-secondary italic leading-relaxed">"Hi, I'm {values.introName || '[Name]'}. I'm reaching out regarding {values.introReason || '[Reason]'}."</p>
+            </div>
+          </div>
+        )}
+
+        {/* Keeping other essential types in background */}
+        {type === 'url' && (
+          <input type="url" value={values.url} onChange={(e) => updateValue('url', e.target.value)} placeholder="https://example.com" className="w-full p-3 bg-surface border border-border-color rounded-lg text-sm" />
+        )}
+        
+        {type === 'social' && (
+          <div className="space-y-2">
+            <input placeholder="Instagram Username" value={values.insta} onChange={e => updateValue('insta', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+            <input placeholder="Telegram Username" value={values.telegram} onChange={e => updateValue('telegram', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
+            <input placeholder="LinkedIn ID" value={values.linkedin} onChange={e => updateValue('linkedin', e.target.value)} className="p-3 bg-surface border border-border-color rounded-lg text-sm w-full" />
           </div>
         )}
       </div>
